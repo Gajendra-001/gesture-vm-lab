@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gesture VM Lab — Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <header class="top glass">
+      <div class="brand">
+        <span class="dot"></span>
+        VM Dashboard
+      </div>
+      <nav class="nav-links">
+        <a class="btn secondary" href="/">Gesture home</a>
+        <button class="btn ghost" type="button" id="logout">Logout</button>
+      </nav>
+    </header>
+
+    <main class="layout">
+      <section class="glass panel" style="display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap">
+        <div>
+          <h2 style="margin: 0">Fleet</h2>
+          <p style="margin: 0.35rem 0 0; color: var(--muted); font-size: 0.9rem">
+            Libvirt + VirtualBox — start, stop, SSH, noVNC, logs
+          </p>
+        </div>
+        <button class="btn" type="button" id="refresh">Refresh</button>
+      </section>
+
+      <section class="grid-cards" id="vm-grid"></section>
+
+      <section class="glass panel" id="log-section" style="display: none">
+        <h2 id="log-title">Logs</h2>
+        <pre class="logs" id="log-body" style="max-height: 360px; white-space: pre-wrap"></pre>
+        <button class="btn secondary" type="button" id="log-close">Close</button>
+      </section>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/dashboard.js"></script>
+  </body>
+</html>

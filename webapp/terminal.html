@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SSH — Gesture VM Lab</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css"
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #0b0e14;
+      }
+      #ssh-login-panel {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+        box-sizing: border-box;
+      }
+      #ssh-login-panel.is-hidden {
+        display: none;
+      }
+      .ssh-login-card {
+        width: 100%;
+        max-width: 400px;
+        padding: 1.5rem 1.75rem;
+      }
+      .ssh-login-card h1 {
+        margin: 0 0 0.35rem;
+        font-size: 1.15rem;
+      }
+      .ssh-login-card .ssh-target {
+        margin: 0 0 1.25rem;
+        font-size: 0.85rem;
+        color: var(--muted, #94a3b8);
+        word-break: break-all;
+      }
+      .ssh-login-card label {
+        display: block;
+        font-size: 0.78rem;
+        color: var(--muted, #94a3b8);
+        margin: 0.75rem 0 0.35rem;
+      }
+      .ssh-login-card input {
+        width: 100%;
+        padding: 0.6rem 0.75rem;
+        border-radius: 12px;
+        border: 1px solid var(--glass2, rgba(255, 255, 255, 0.12));
+        background: rgba(15, 23, 42, 0.75);
+        color: var(--text, #f8fafc);
+        font-family: inherit;
+        font-size: 0.95rem;
+        box-sizing: border-box;
+      }
+      .ssh-login-card .ssh-login-err {
+        color: var(--danger, #fb7185);
+        font-size: 0.85rem;
+        min-height: 1.35rem;
+        margin: 0.5rem 0 0;
+      }
+      .ssh-login-card .ssh-login-actions {
+        margin-top: 1.25rem;
+      }
+      #ssh-connecting {
+        display: none;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 1rem;
+        font-size: 0.9rem;
+        color: var(--muted, #94a3b8);
+      }
+      #ssh-connecting.is-visible {
+        display: flex;
+      }
+      #ssh-connecting .mini-spin {
+        width: 20px;
+        height: 20px;
+        border-radius: 999px;
+        border: 2px solid rgba(255, 255, 255, 0.15);
+        border-top-color: var(--accent2, #22d3ee);
+        animation: spin 0.75s linear infinite;
+      }
+      /* Full-viewport terminal (xterm + FitAddon) */
+      #terminal-wrap {
+        display: none;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        padding: 0;
+        margin: 0;
+        box-sizing: border-box;
+        background: #0b0e14;
+      }
+      #terminal-wrap.is-visible {
+        display: block;
+      }
+      #terminal {
+        width: 100vw;
+        height: 100vh;
+        box-sizing: border-box;
+      }
+      #terminal .xterm {
+        height: 100%;
+      }
+      #terminal .xterm-viewport {
+        overflow-y: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="ssh-login-panel">
+      <div class="ssh-login-card glass">
+        <h1>SSH login</h1>
+        <p class="ssh-target" id="ssh-target-label"></p>
+        <label for="input-username">Username</label>
+        <input id="input-username" type="text" autocomplete="username" />
+        <label for="input-password">Password</label>
+        <input id="input-password" type="password" autocomplete="current-password" />
+        <p class="ssh-login-err" id="ssh-form-err"></p>
+        <div class="ssh-login-actions">
+          <button type="button" class="btn" id="btn-connect">Connect</button>
+        </div>
+        <div id="ssh-connecting">
+          <div class="mini-spin"></div>
+          <span>Connecting to VM…</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="terminal-wrap">
+      <div id="terminal"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.9.0/lib/addon-fit.js" crossorigin="anonymous"></script>
+    <script>
+      (function () {
+        const params = new URLSearchParams(window.location.search);
+        const ip = params.get("ip");
+
+        const loginPanel = document.getElementById("ssh-login-panel");
+        const targetLabel = document.getElementById("ssh-target-label");
+        const inputUser = document.getElementById("input-username");
+        const inputPass = document.getElementById("input-password");
+        const formErr = document.getElementById("ssh-form-err");
+        const btnConnect = document.getElementById("btn-connect");
+        const connectingEl = document.getElementById("ssh-connecting");
+        const wrap = document.getElementById("terminal-wrap");
+
+        const defaultUser = window.SSH_USER || "core";
+        inputUser.value = defaultUser;
+
+        if (!ip) {
+          targetLabel.textContent = "Missing ?ip= in URL";
+          formErr.textContent = "Open this page from the dashboard (SSH button) or add ?ip= to the URL.";
+          btnConnect.disabled = true;
+          return;
+        }
+
+        targetLabel.textContent = "Target: " + ip;
+
+        let ws = null;
+        let term = null;
+        let sessionReady = false;
+
+        function failLogin(msg) {
+          connectingEl.classList.remove("is-visible");
+          btnConnect.disabled = false;
+          alert(msg || "Login failed");
+        }
+
+        function handleFirstMessage(data) {
+          if (typeof data !== "string") return false;
+
+          const trimmed = data.trimStart();
+          if (trimmed.startsWith("ERROR")) {
+            failLogin("Login failed");
+            try {
+              ws && ws.close();
+            } catch (e) {}
+            return true;
+          }
+
+          try {
+            const j = JSON.parse(data);
+            if (j.error) {
+              failLogin("Login failed");
+              try {
+                ws && ws.close();
+              } catch (e) {}
+              return true;
+            }
+            if (j.ok) {
+              sessionReady = true;
+              connectingEl.classList.remove("is-visible");
+              loginPanel.classList.add("is-hidden");
+              wrap.classList.add("is-visible");
+              term = new Terminal({
+                fontSize: 16,
+                cursorBlink: true,
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+                theme: {
+                  background: "#0b0e14",
+                  foreground: "#e2e8f0",
+                  cursor: "#22d3ee",
+                },
+              });
+              var fitAddon = new FitAddon.FitAddon();
+              term.loadAddon(fitAddon);
+              term.open(document.getElementById("terminal"));
+              term.onData(function (d) {
+                if (ws && ws.readyState === WebSocket.OPEN) ws.send(d);
+              });
+
+              function fitTerminal() {
+                fitAddon.fit();
+              }
+              requestAnimationFrame(function () {
+                requestAnimationFrame(function () {
+                  fitTerminal();
+                });
+              });
+              window.addEventListener("resize", fitTerminal);
+              if (typeof ResizeObserver !== "undefined") {
+                var ro = new ResizeObserver(function () {
+                  fitTerminal();
+                });
+                ro.observe(document.getElementById("terminal"));
+              }
+
+              setTimeout(function () {
+                term.focus();
+              }, 50);
+              return true;
+            }
+          } catch (e) {
+            /* not JSON — could be SSH banner before ok (should not happen before ok) */
+          }
+          return false;
+        }
+
+        function connect() {
+          const username = inputUser.value.trim();
+          const password = inputPass.value;
+          formErr.textContent = "";
+
+          if (!username) {
+            formErr.textContent = "Username is required.";
+            inputUser.focus();
+            return;
+          }
+          if (!password) {
+            formErr.textContent = "Password is required.";
+            inputPass.focus();
+            return;
+          }
+
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            try {
+              ws.close();
+            } catch (e) {}
+          }
+
+          btnConnect.disabled = true;
+          connectingEl.classList.add("is-visible");
+
+          const proto = location.protocol === "https:" ? "wss:" : "ws:";
+          const wsUrl = proto + "//" + location.host + "/ws/ssh";
+          ws = new WebSocket(wsUrl);
+          sessionReady = false;
+
+          ws.onopen = function () {
+            ws.send(
+              JSON.stringify({
+                ip: ip,
+                username: username,
+                password: password,
+                port: 22,
+              })
+            );
+          };
+
+          ws.onerror = function () {
+            if (!sessionReady) {
+              connectingEl.classList.remove("is-visible");
+              btnConnect.disabled = false;
+              alert("Login failed");
+            }
+          };
+
+          ws.onmessage = function (ev) {
+            const data = ev.data;
+            if (!sessionReady) {
+              if (handleFirstMessage(data)) return;
+            }
+            if (term && typeof data === "string") term.write(data);
+          };
+
+          ws.onclose = function () {
+            connectingEl.classList.remove("is-visible");
+            btnConnect.disabled = false;
+            if (term) term.writeln("\r\n\x1b[33mDisconnected\x1b[0m");
+          };
+        }
+
+        btnConnect.addEventListener("click", connect);
+        inputPass.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") connect();
+        });
+      })();
+    </script>
+  </body>
+</html>

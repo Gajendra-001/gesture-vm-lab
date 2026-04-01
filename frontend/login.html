@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gesture VM Lab — Login</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <header class="top glass">
+      <div class="brand">
+        <span class="dot"></span>
+        Gesture VM Lab
+      </div>
+      <nav class="nav-links">
+        <a class="btn secondary" href="/">Home</a>
+      </nav>
+    </header>
+
+    <main class="layout">
+      <div class="glass login-box">
+        <h2 style="margin-top: 0">Dashboard login</h2>
+        <p style="color: var(--muted); font-size: 0.9rem">
+          Optional gate for VM controls. Defaults: see <code>.env</code>.
+        </p>
+        <form id="login-form">
+          <label for="user">Username</label>
+          <input id="user" name="username" autocomplete="username" />
+
+          <label for="pass">Password</label>
+          <input id="pass" name="password" type="password" autocomplete="current-password" />
+
+          <p class="err" id="err"></p>
+          <button class="btn" type="submit" style="width: 100%">Sign in</button>
+        </form>
+      </div>
+    </main>
+
+    <script src="/js/api.js"></script>
+    <script>
+      document.getElementById("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const err = document.getElementById("err");
+        err.textContent = "";
+        try {
+          await API.login(
+            document.getElementById("user").value,
+            document.getElementById("pass").value
+          );
+          window.location.href = "/dashboard.html";
+        } catch (x) {
+          err.textContent = x.message || String(x);
+        }
+      });
+    </script>
+  </body>
+</html>

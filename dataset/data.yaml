@@ -1,0 +1,7 @@
+path: /home/gajendra/gesture-vm-lab/dataset
+
+train: pens
+val: pens
+
+names:
+  0: pen

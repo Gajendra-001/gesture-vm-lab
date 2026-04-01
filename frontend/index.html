@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gesture VM Lab — Home</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <header class="top glass">
+      <div class="brand">
+        <span class="dot"></span>
+        Gesture VM Lab
+      </div>
+      <nav class="nav-links">
+        <a class="btn secondary" href="/dashboard.html">Dashboard</a>
+      </nav>
+    </header>
+
+    <main class="layout">
+      <section class="home-grid">
+        <div class="glass glow cam-wrap" id="cam-card">
+          <video id="video" autoplay playsinline muted></video>
+          <canvas id="overlay"></canvas>
+          <div id="cam-loading" class="cam-loading-overlay" aria-live="polite">
+            <div class="spinner-large" id="cam-spinner"></div>
+            <p class="cam-loading-text">Starting camera…</p>
+          </div>
+          <div id="cam-error" class="cam-error" hidden role="alert"></div>
+          <div class="cam-overlay">
+            <div class="pill">
+              <span class="status-led" id="cam-led"></span>
+              <span id="cam-status">Camera starting…</span>
+            </div>
+            <div class="pill">
+              <span class="loader" id="vm-loader"></span>
+              <span id="gesture-label">No gesture</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass panel">
+          <h2>VM configuration</h2>
+          <p style="color: var(--muted); font-size: 0.85rem; margin: 0 0 0.75rem">
+            Save before using the <strong>Create VM</strong> gesture. Host must set
+            <code>GESTURE_UBUNTU_CLOUD_IMAGE</code> in <code>.env</code>.
+          </p>
+          <form class="vm-config-form" id="vm-config-form" onsubmit="return false;">
+            <label for="vm-config-name">VM name</label>
+            <input id="vm-config-name" type="text" autocomplete="off" placeholder="e.g. lab-ubuntu-1" />
+            <label for="vm-config-user">Username</label>
+            <input id="vm-config-user" type="text" autocomplete="username" placeholder="e.g. ubuntu" />
+            <label for="vm-config-pass">Password</label>
+            <input id="vm-config-pass" type="password" autocomplete="new-password" placeholder="min 8 chars, no quotes or :" />
+            <div class="vm-config-row">
+              <div>
+                <label for="vm-config-cpu">vCPUs</label>
+                <input id="vm-config-cpu" type="number" min="1" max="64" value="2" />
+              </div>
+              <div>
+                <label for="vm-config-ram">RAM (MiB)</label>
+                <input id="vm-config-ram" type="number" min="512" max="131072" value="2048" />
+              </div>
+            </div>
+            <div class="vm-config-actions" style="margin-top: 1rem">
+              <button type="button" class="btn" id="vm-config-save">Save to backend</button>
+            </div>
+            <p class="vm-config-status" id="vm-config-status" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <div class="glass panel">
+          <h2>Live mapping</h2>
+          <table class="mapping-table">
+            <thead>
+              <tr>
+                <th>Gesture</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tag">Custom Hand Sign 1</span></td>
+                <td>Create VM</td>
+              </tr>
+              <tr>
+                <td><span class="tag">Custom Hand Sign 2</span></td>
+                <td>Stop VM</td>
+              </tr>
+              <tr>
+                <td><span class="tag">Custom Hand Sign 3</span></td>
+                <td>Delete VM</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="color: var(--muted); font-size: 0.85rem; margin-top: 1rem">
+            Train your own signs with
+            <code>ai/dataset_collector.py</code> +
+            <code>ai/train_model.py</code>, or use the built-in heuristic until a
+            model exists.
+          </p>
+        </div>
+      </section>
+
+      <section class="glass panel">
+        <h2>Logs</h2>
+        <div class="logs" id="log-panel"></div>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/vm-config.js"></script>
+    <script src="/js/gesture.js"></script>
+  </body>
+</html>
